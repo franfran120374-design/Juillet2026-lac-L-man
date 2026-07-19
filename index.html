@@ -210,8 +210,11 @@
       text-decoration: none;
       transition: border-color 0.3s, background 0.3s;
       white-space: nowrap;
+      outline: none;
     }
     .music-link:hover { border-color: var(--gold); background: rgba(201,168,76,0.12); }
+    .music-link.active-song { background: rgba(201,168,76,0.18); border-color: var(--gold); }
+    .mute-btn { color: rgba(242,238,229,0.5); border-color: rgba(255,255,255,0.1); font-size: 0.55rem; }
 
     /* ─── FINAL SLIDE ─── */
     #finale {
@@ -258,6 +261,7 @@
       .slide-content { padding: 0 6vw 4rem; }
     }
   </style>
+  <script src="https://www.youtube.com/iframe_api"></script>
 </head>
 <body>
 
@@ -275,9 +279,11 @@
   <div id="dots"></div>
 
   <div id="music-wrap">
-    <a class="music-link" href="https://www.youtube.com/watch?v=8inJtTG_DuU" target="_blank" rel="noopener">♩ &nbsp;Bloom — The Paper Kites</a>
-    <a class="music-link" href="https://www.youtube.com/watch?v=O9wjmEhMKFw" target="_blank" rel="noopener">♩ &nbsp;Experience — Einaudi</a>
+    <button class="music-link active-song" id="btn-bloom" onclick="switchSong('8inJtTG_DuU','btn-bloom')">♩ &nbsp;Bloom — The Paper Kites</button>
+    <button class="music-link" id="btn-einaudi" onclick="switchSong('O9wjmEhMKFw','btn-einaudi')">♩ &nbsp;Experience — Einaudi</button>
+    <button class="music-link mute-btn" id="btn-mute" onclick="toggleMute()">&#9646;&#9646; Pause</button>
   </div>
+  <div id="yt-player" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;"></div>
 
   <div id="slides-container"></div>
 
@@ -369,6 +375,46 @@ const SLIDES = [
 ];
 const DURATION = 7500; // ms par slide
 const KB = ['kb0','kb1','kb2','kb3'];
+
+var ytPlayer;
+var isMuted = false;
+
+function onYouTubeIframeAPIReady() {
+  ytPlayer = new YT.Player('yt-player', {
+    videoId: '8inJtTG_DuU',
+    playerVars: {
+      autoplay: 0,
+      controls: 0,
+      loop: 1,
+      playlist: '8inJtTG_DuU',
+      playsinline: 1,
+      rel: 0
+    }
+  });
+}
+
+function switchSong(videoId, btnId) {
+  document.querySelectorAll('.music-link').forEach(b => b.classList.remove('active-song'));
+  document.getElementById(btnId).classList.add('active-song');
+  if (ytPlayer && ytPlayer.loadVideoById) {
+    ytPlayer.loadVideoById({ videoId: videoId, suggestedQuality: 'small' });
+  }
+  isMuted = false;
+  document.getElementById('btn-mute').textContent = '❚❚ Pause';
+}
+
+function toggleMute() {
+  if (!ytPlayer) return;
+  if (isMuted) {
+    ytPlayer.playVideo();
+    isMuted = false;
+    document.getElementById('btn-mute').textContent = '❚❚ Pause';
+  } else {
+    ytPlayer.pauseVideo();
+    isMuted = true;
+    document.getElementById('btn-mute').textContent = '▶ Play';
+  }
+}
 
 let current = 0;
 let timer = null;
@@ -505,6 +551,20 @@ function startShow() {
     showEl.style.display = 'block';
     document.getElementById('music-wrap').style.display = 'flex';
     goTo(0);
+    if (ytPlayer && ytPlayer.playVideo) {
+      ytPlayer.playVideo();
+    } else {
+      // YT API pas encore prête, on attend
+      var tries = 0;
+      var wait = setInterval(() => {
+        tries++;
+        if (ytPlayer && ytPlayer.playVideo) {
+          ytPlayer.playVideo();
+          clearInterval(wait);
+        }
+        if (tries > 20) clearInterval(wait);
+      }, 300);
+    }
   }, 1200);
 }
 
